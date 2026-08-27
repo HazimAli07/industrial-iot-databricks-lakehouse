@@ -1,2 +1,57 @@
-# industrial-iot-databricks-lakehouse
-Medallion lakehouse pipeline for industrial equipment telemetry using Databricks, PySpark, Delta Lake, and SQL.
+# Industrial IoT Databricks Lakehouse
+
+Bronze-stage Databricks/PySpark prototype for generating reproducible synthetic industrial equipment telemetry and persisting it as a Delta table. It is the ingestion foundation for a future Silver/Gold workflow; the current repository intentionally contains the environment check and Bronze generator only.
+
+## Problem
+
+Industrial analytics starts with trustworthy event generation, consistent identifiers, timestamps, and a repeatable landing layer. This notebook creates high-volume telemetry so those contracts can be tested before enrichment, quality gates, dashboards, or predictive models are added.
+
+## Tools
+
+Databricks · PySpark · Delta Lake · Spark SQL · Python
+
+## Verified implementation
+
+| Evidence | Result |
+| --- | ---: |
+| Synthetic telemetry rows | 1,000,000 |
+| Synthetic machines | 200 |
+| Plants | 5 |
+| Equipment types | Pump, Compressor, Motor, Turbine |
+| Event cadence | One generated event per minute |
+| Output format | Delta table |
+| Output table | `workspace.industrial_iot.bronze_equipment_telemetry` |
+| Source-system label | `synthetic_iot_gateway` |
+
+The notebook uses fixed Spark random seeds and deterministic identifiers. Each row includes an `event_id`, `machine_id`, `plant_id`, `equipment_type`, UTC `event_timestamp`, air/process temperature, rotational speed, torque, tool wear, vibration, pressure, a simulator-derived `failure_flag`, `source_system`, and `ingested_at`.
+
+## Failure-label rule
+
+`failure_flag` is a transparent simulator label, not an observed maintenance outcome. A row is marked `1` when vibration exceeds 8.6 mm/s, process temperature exceeds 47 °C, or both tool wear exceeds 240 minutes and torque exceeds 72 Nm. The label is retained to support later quality and modelling work, but it must not be described as production failure performance.
+
+## Run in Databricks
+
+1. Import [`00_environment_check.ipynb`](00_environment_check.ipynb) and run all cells. It checks Spark, creates `workspace.industrial_iot` when permitted, and selects that schema.
+2. Import [`01_bronze_generate_telemetry.ipynb`](01_bronze_generate_telemetry.ipynb) and run all cells.
+3. The generator writes the Bronze Delta table with overwrite mode and asserts that exactly 1,000,000 rows were written.
+4. Verify the result with:
+
+```sql
+SELECT COUNT(*) AS rows_written
+FROM workspace.industrial_iot.bronze_equipment_telemetry;
+```
+
+## Visual evidence
+
+When executed in Databricks, the generator displays sample telemetry rows and the `failure_flag` count. This repository does not yet include a static dashboard image or a public interactive endpoint.
+
+## Limitations and next steps
+
+- The data is synthetic and does not represent a live plant, sensor network, or maintenance history.
+- This repository currently stops at Bronze ingestion; Silver cleaning, Gold marts, monitoring, and predictive modelling are not included.
+- The failure label is generated from simulator thresholds and must not be interpreted as a measured failure rate.
+- A production implementation would need source lineage, schema contracts, data-quality gates, access controls, drift monitoring, and validation against real equipment outcomes.
+
+## Author
+
+**Hazim Ali** — Artificial Intelligence: Development and Applications student at Sheridan College with a mechanical-engineering and industrial-systems/technical-operations background.
