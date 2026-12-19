@@ -1,10 +1,10 @@
 # Industrial IoT Databricks Lakehouse
 
-Bronze-stage Databricks/PySpark prototype for generating reproducible synthetic industrial equipment telemetry and persisting it as a Delta table. It is the ingestion foundation for a future Silver/Gold workflow; the current repository intentionally contains the environment check and Bronze generator only.
+Databricks/PySpark portfolio project that generates synthetic equipment telemetry and writes it to Delta. The Silver SQL view labels invalid and duplicate events. The Gold view summarizes accepted telemetry by plant, equipment type and UTC hour.
 
 ## Problem
 
-Industrial analytics starts with trustworthy event generation, consistent identifiers, timestamps, and a repeatable landing layer. This notebook creates high-volume telemetry so those contracts can be tested before enrichment, quality gates, dashboards, or predictive models are added.
+Industrial analytics starts with trustworthy event generation, consistent identifiers, timestamps, and a repeatable landing layer. The generator creates telemetry at a scale that can exercise quality checks and hourly aggregation. The quality view retains every Bronze row and assigns its first failing check.
 
 ## Tools
 
@@ -41,6 +41,16 @@ SELECT COUNT(*) AS rows_written
 FROM workspace.industrial_iot.bronze_equipment_telemetry;
 ```
 
+## Review quality and the hourly summary
+
+After the two notebooks complete, use the [Silver and Gold SQL script](sql/02_silver_and_gold.sql) in a UTC SQL session. Its final query reports accepted rows and the reason for each rejection. Ambiguous duplicate IDs are kept in the quality view and excluded from Gold.
+
+The Gold view exposes reporting machine counts, average vibration, maximum temperature, and the share of simulator-generated flags. Confirm that the total Gold event count agrees with the number of accepted events. The [verification notes](#verification) describe the local check.
+
+## Verification
+
+The SQL was exercised locally against a fixture containing duplicate IDs, rejected measurements, and events across separate hours. Execute the same quality and reconciliation checks in Databricks after running the Bronze notebook in your workspace.
+
 ## Visual evidence
 
 When executed in Databricks, the generator displays sample telemetry rows and the `failure_flag` count. This repository does not yet include a static dashboard image or a public interactive endpoint.
@@ -48,7 +58,7 @@ When executed in Databricks, the generator displays sample telemetry rows and th
 ## Limitations and next steps
 
 - The data is synthetic and does not represent a live plant, sensor network, or maintenance history.
-- This repository currently stops at Bronze ingestion; Silver cleaning, Gold marts, monitoring, and predictive modelling are not included.
+- The Silver and Gold outputs are views. Production monitoring, operational dashboards and predictive modelling are outside the current scope.
 - The failure label is generated from simulator thresholds and must not be interpreted as a measured failure rate.
 - A production implementation would need source lineage, schema contracts, data-quality gates, access controls, drift monitoring, and validation against real equipment outcomes.
 
