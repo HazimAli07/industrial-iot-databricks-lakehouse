@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en-CA">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Inspect a quarter of real drive telemetry, failure events and exposure by model. Source data from Backblaze.">
+<meta name="theme-color" content="#142120">
+<title>Drive Fleet Explorer · Backblaze Q3 2025</title>
+<link rel="stylesheet" href="./assets/fleet.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to the data</a>
+<header class="bar"><div class="wide">
+  <a class="wordmark" href="./">Drive Fleet Explorer</a>
+  <nav aria-label="Page navigation"><a href="#models">Models</a><a href="#quality">Data quality</a><a href="https://github.com/HazimAli07/industrial-iot-databricks-lakehouse">Code ↗</a></nav>
+</div></header>
+<main class="wide" id="main">
+  <section class="opening" aria-labelledby="intro-title">
+    <div><p class="label">Backblaze Drive Stats <span>·</span> July–September 2025</p><h1 id="intro-title">Drive reliability</h1>
+    <p>Explore daily observations and reported failures from real drives in Backblaze data centres.</p></div>
+    <p id="snapshot-note" class="label" role="status">Loading the quarter…</p>
+  </section>
+  <section class="workbench" aria-labelledby="daily-title">
+    <div class="plot">
+      <div class="plot-head">
+        <div><h2 id="daily-title">Daily observations</h2><p id="chart-sub">Choose a fleet view to inspect.</p></div>
+        <label class="compact">Series<select id="metric" disabled><option value="failures">Failure flags</option><option value="exposure">Drive-days</option></select></label>
+      </div>
+      <div class="chart-surface">
+        <canvas id="timeline" role="img" aria-describedby="chart-sub selection"></canvas>
+      </div>
+      <div class="scrubber"><label for="day-index">Inspect a day</label><input type="range" id="day-index" step="1" disabled><p id="selection" aria-live="polite">—</p></div>
+    </div>
+    <aside class="side">
+      <div class="selectors">
+        <label>Drive scope<select id="scope" disabled><option value="">Full fleet</option></select></label>
+        <label>Period<select id="month" disabled><option value="all">Full quarter</option><option value="07">July</option><option value="08">August</option><option value="09">September</option></select></label>
+      </div>
+      <dl class="metrics" aria-live="polite">
+        <div><dt>Drive-days</dt><dd id="exposure">—</dd></div>
+        <div><dt>Reported failures</dt><dd id="failures">—</dd></div>
+        <div><dt>Annualized rate <span>(AFR)</span></dt><dd id="afr">—</dd></div>
+      </dl>
+      <p class="method-brief" id="scope-description"></p>
+    </aside>
+  </section>
+  <section id="models" class="models" aria-labelledby="model-title">
+    <div class="section-title">
+      <div><p class="label">Full-quarter comparison</p><h2 id="model-title">Drive model ledger</h2></div>
+      <button id="export" type="button" disabled>Download table as CSV</button>
+    </div>
+    <div class="table-controls">
+      <label>Filter by model <input id="search" type="search" placeholder="Model name or prefix"></label>
+      <label>Minimum drive-days <select id="threshold"><option value="10000">10,000</option><option value="100000">100,000</option><option value="0">No minimum</option></select></label>
+      <label>Order <select id="sort"><option value="days">Most drive-days</option><option value="failures">Most failure flags</option><option value="rate">Highest annualized rate</option></select></label>
+    </div>
+    <p class="table-note" id="table-count" role="status"></p>
+    <div class="table-frame" role="region" aria-label="Drive model comparison" tabindex="0">
+      <table><thead><tr><th scope="col">Model</th><th scope="col">Drive-days</th><th scope="col">Failures</th><th scope="col">AFR</th><th scope="col">Daily view</th></tr></thead><tbody id="rows"></tbody></table>
+    </div>
+    <p class="table-note">AFR equals failure flags divided by observed drive-days, multiplied by 365. Rare models and short observation windows can produce unstable rates. The CSV contains every matching row.</p>
+  </section>
+  <section id="quality" class="quality" aria-labelledby="quality-title">
+    <div class="section-title"><div><p class="label">Source reconciliation</p><h2 id="quality-title">From CSV to drive-day</h2></div></div>
+    <p id="quality-note">Source checks are loading.</p>
+    <dl class="quality-grid">
+      <div><dt>Raw rows</dt><dd id="raw">—</dd></div>
+      <div><dt>Invalid rows</dt><dd id="invalid">—</dd></div>
+      <div><dt>Duplicate copies</dt><dd id="duplicates">—</dd></div>
+      <div><dt>Conflicting rows</dt><dd id="conflicts">—</dd></div>
+      <div><dt>Accepted drive-days</dt><dd id="accepted">—</dd></div>
+    </dl>
+    <p>Each accepted drive-day is one serial number on one date. A failure flag is a source record for that day. The browser receives aggregate data. The fleet and inclusion rules differ from those used in Backblaze’s published AFR tables.</p>
+    <div class="source-links"><a href="https://www.backblaze.com/cloud-storage/resources/hard-drive-test-data">Backblaze source and terms ↗</a><a href="https://github.com/HazimAli07/industrial-iot-databricks-lakehouse/blob/main/reports/quality.json">File manifest ↗</a><a href="https://github.com/HazimAli07/industrial-iot-databricks-lakehouse/blob/main/src/build_drive_study.py">Build the aggregates ↗</a></div>
+  </section>
+</main>
+<footer class="wide"><span>Hazim Ali</span><span>Source data by Backblaze</span></footer>
+<script type="module" src="./assets/fleet.mjs"></script>
+</body>
+</html>

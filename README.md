@@ -1,67 +1,41 @@
-# Industrial IoT Databricks Lakehouse
+# Drive Fleet Explorer
 
-Databricks/PySpark portfolio project that generates synthetic equipment telemetry and writes it to Delta. The Silver SQL view labels invalid and duplicate events. The Gold view summarizes accepted telemetry by plant, equipment type and UTC hour.
+**[Open the live explorer](https://hazimali07.github.io/industrial-iot-databricks-lakehouse/)** · [Source quality and daily manifest](reports/quality.json) · [Build the aggregates](src/build_drive_study.py)
 
-## Problem
+A reliability explorer for a full quarter of real drive telemetry. Compare reported failures with the amount of observed exposure, inspect daily readings for major models, and download exactly the model rows selected in the ledger.
 
-Industrial analytics starts with trustworthy event generation, consistent identifiers, timestamps, and a repeatable landing layer. The generator creates telemetry at a scale that can exercise quality checks and hourly aggregation. The quality view retains every Bronze row and assigns its first failing check.
-
-## Tools
-
-Databricks · PySpark · Delta Lake · Spark SQL · Python
-
-## Verified implementation
-
-| Evidence | Result |
+| Q3 2025 observation | Value |
 | --- | ---: |
-| Synthetic telemetry rows | 1,000,000 |
-| Synthetic machines | 200 |
-| Plants | 5 |
-| Equipment types | Pump, Compressor, Motor, Turbine |
-| Event cadence | One generated event per minute |
-| Output format | Delta table |
-| Output table | `workspace.industrial_iot.bronze_equipment_telemetry` |
-| Source-system label | `synthetic_iot_gateway` |
+| Accepted drive-days | 29,844,451 |
+| Unique drive serials across the quarter | 332,915 |
+| Source days included | 92 |
+| Distinct models | 77 |
+| Failure flags | 1,254 |
+| Fleet annualized rate under these rules | 1.53% |
 
-The notebook uses fixed Spark random seeds and deterministic identifiers. Each row includes an `event_id`, `machine_id`, `plant_id`, `equipment_type`, UTC `event_timestamp`, air/process temperature, rotational speed, torque, tool wear, vibration, pressure, a simulator-derived `failure_flag`, `source_system`, and `ingested_at`.
+## From source files to the chart
 
-## Failure-label rule
+1. Read every dated CSV from [Backblaze’s Q3 2025 archive](https://f001.backblazeb2.com/file/Backblaze-Hard-Drive-Data/data_Q3_2025.zip). The build decompresses one daily file at a time. It records file size, CRC, schema width, and counts for each partition.
+2. Validate the date, drive serial, model, positive capacity, and binary failure flag. Collapse repeated rows with identical projected values, then quarantine conflicting rows that still share a serial on the same day.
+3. Reconcile accepted, invalid, duplicate, and conflicting rows against the source count. All 92 days reconciled and all 29,844,451 source rows passed the selected-field acceptance checks.
+4. Export only aggregates. The site receives full-fleet daily data, quarter totals for every model, and daily series for the 30 largest model cohorts. Unique serial counts are computed locally, with no serial values in the exported files.
 
-`failure_flag` is a transparent simulator label, not an observed maintenance outcome. A row is marked `1` when vibration exceeds 8.6 mm/s, process temperature exceeds 47 °C, or both tool wear exceeds 240 minutes and torque exceeds 72 Nm. The label is retained to support later quality and modelling work, but it must not be described as production failure performance.
+The unit of exposure is one accepted drive record on one source date. Annualized failure rate is 365 times failure flags divided by accepted drive-days. The project uses its own inclusion rules and does not try to reproduce Backblaze’s filtered rankings. The rate describes this fleet and quarter. SMART 194 temperature coverage counts only plausible values between 1°C and 85°C and varies by model.
 
-## Run in Databricks
+## Reproduce
 
-1. Import [`00_environment_check.ipynb`](00_environment_check.ipynb) and run all cells. It checks Spark, creates `workspace.industrial_iot` when permitted, and selects that schema.
-2. Import [`01_bronze_generate_telemetry.ipynb`](01_bronze_generate_telemetry.ipynb) and run all cells.
-3. The generator writes the Bronze Delta table with overwrite mode and asserts that exactly 1,000,000 rows were written.
-4. Verify the result with:
-
-```sql
-SELECT COUNT(*) AS rows_written
-FROM workspace.industrial_iot.bronze_equipment_telemetry;
+```bash
+python3 -m pip install -r requirements.txt
+curl --fail --location --output data_Q3_2025.zip https://f001.backblazeb2.com/file/Backblaze-Hard-Drive-Data/data_Q3_2025.zip
+python3 src/build_drive_study.py data_Q3_2025.zip
+python3 -m unittest discover -s tests -v
+python3 -m http.server 8000 --directory docs
 ```
 
-## Review quality and the hourly summary
+The dataset download is approximately 1.1 GB. The measured archive SHA-256 is in the [quality report](reports/quality.json). The build and verification above use DuckDB.
 
-After the two notebooks complete, use the [Silver and Gold SQL script](sql/02_silver_and_gold.sql) in a UTC SQL session. Its final query reports accepted rows and the reason for each rejection. Ambiguous duplicate IDs are kept in the quality view and excluded from Gold.
+## Databricks fixture
 
-The Gold view exposes reporting machine counts, average vibration, maximum temperature, and the share of simulator-generated flags. Confirm that the total Gold event count agrees with the number of accepted events. The [verification notes](#verification) describe the local check.
+The original [environment check](00_environment_check.ipynb), [synthetic equipment generator](01_bronze_generate_telemetry.ipynb), and [Silver and Gold views](sql/02_silver_and_gold.sql) remain a separate Delta and Spark SQL exercise. That fixture uses generated events. The explorer uses only the real Backblaze archive.
 
-## Verification
-
-The SQL was exercised locally against a fixture containing duplicate IDs, rejected measurements, and events across separate hours. Execute the same quality and reconciliation checks in Databricks after running the Bronze notebook in your workspace.
-
-## Visual evidence
-
-When executed in Databricks, the generator displays sample telemetry rows and the `failure_flag` count. This repository does not yet include a static dashboard image or a public interactive endpoint.
-
-## Limitations and next steps
-
-- The data is synthetic and does not represent a live plant, sensor network, or maintenance history.
-- The Silver and Gold outputs are views. Production monitoring, operational dashboards and predictive modelling are outside the current scope.
-- The failure label is generated from simulator thresholds and must not be interpreted as a measured failure rate.
-- A production implementation would need source lineage, schema contracts, data-quality gates, access controls, drift monitoring, and validation against real equipment outcomes.
-
-## Author
-
-**Hazim Ali** — Artificial Intelligence: Development and Applications student at Sheridan College with a mechanical-engineering and industrial-systems/technical-operations background.
+Data by [Backblaze Drive Stats](https://www.backblaze.com/cloud-storage/resources/hard-drive-test-data). See Backblaze’s published data terms for reuse.
